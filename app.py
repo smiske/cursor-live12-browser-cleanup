@@ -123,7 +123,7 @@ def live_is_running() -> bool:
     except OSError:
         return False
     output = completed.stdout.lower()
-    return "ableton" in output or "live.exe" in output
+    return "ableton live" in output
 
 
 def _matches_place(line: str, paths: set[str]) -> bool:
