@@ -210,20 +210,27 @@ def quarantine_destination(source: Path, digest: str, root: Path) -> Path:
 
 def move_extras(groups: list[DuplicateGroup], quarantine: Path) -> tuple[int, Path]:
     _keep, extras = plan_cleanup(groups)
+    extra_ids = {id(path) for path in extras}
     digest_by_path = {path: group.digest for group in groups for path in group.paths}
+    kept_by_digest: dict[str, list[Path]] = {}
+    for group in groups:
+        kept_by_digest[group.digest] = [path for path in group.paths if id(path) not in extra_ids]
     quarantine.mkdir(parents=True, exist_ok=True)
-    manifest = quarantine / "moved-duplicates.csv"
+    manifest = quarantine / "originated-from.csv"
     moved = 0
+    new_file = not manifest.exists() or manifest.stat().st_size == 0
     with manifest.open("a", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
-        if manifest.stat().st_size == 0:
-            writer.writerow(["sha256", "original_path", "quarantine_path"])
+        if new_file:
+            writer.writerow(["file_name", "originated_from", "removed_from", "numbered_quarantine_folder"])
         for source in extras:
             if not source.exists():
                 continue
-            destination = quarantine_destination(source, digest_by_path[source], quarantine)
+            digest = digest_by_path[source]
+            destination = quarantine_destination(source, digest, quarantine)
             shutil.move(source, destination)
-            writer.writerow([digest_by_path[source], str(source), str(destination)])
+            originated = " | ".join(str(path.parent) for path in kept_by_digest.get(digest, []))
+            writer.writerow([source.name, originated, str(source.parent), str(destination.parent)])
             moved += 1
     return moved, manifest
 
