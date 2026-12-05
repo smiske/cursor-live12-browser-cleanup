@@ -183,8 +183,17 @@ def plan_cleanup(groups: list[DuplicateGroup]) -> tuple[list[Path], list[Path]]:
     return keep, move
 
 
+def relative_source(source: Path) -> Path:
+    try:
+        return source.relative_to(Path.home())
+    except ValueError:
+        drive = source.drive.rstrip(":\\") or "drive"
+        return Path(drive).joinpath(*source.parts[1:])
+
+
 def quarantine_destination(source: Path, digest: str, root: Path) -> Path:
-    folder = root / digest[:12]
+    del digest
+    folder = root / "from" / relative_source(source).parent
     folder.mkdir(parents=True, exist_ok=True)
     candidate = folder / source.name
     if not candidate.exists():
